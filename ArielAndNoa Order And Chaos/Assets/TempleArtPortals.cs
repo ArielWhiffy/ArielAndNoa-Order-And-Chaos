@@ -330,10 +330,7 @@ public class TempleArtPortals : MonoBehaviour
                 closestPortal = sp;
             }
         }
-        if (Checkpoint.hasCheckpoint)
-        {
-            transform.position = Checkpoint.currentRespawnPos;
-        }
+
         if (closestPortal != null)
         {
             if (enterAutomaticallyOnTouch)
