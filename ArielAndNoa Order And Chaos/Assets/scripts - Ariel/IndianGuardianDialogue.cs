@@ -47,7 +47,8 @@ public class IndianGuardianDialogue : MonoBehaviour
         if (indianDialoguePanel != null)
             indianDialoguePanel.SetActive(false);
 
-        GameProgressData.playerKey = GameProgressData.KeyType.NormalKey;
+        // Normal key (not cursed) -> Go to Treasure Scene and win
+        GameProgressData.hasCursedKey = false;
         SceneManager.LoadScene(treasureSceneName);
     }
 
@@ -64,14 +65,15 @@ public class IndianGuardianDialogue : MonoBehaviour
     // Called automatically when the player wins the battle
     public void OnBattleWin()
     {
-        GameProgressData.playerKey = GameProgressData.KeyType.CursedKey;
+        // Cursed key -> Go to Treasure Scene
+        GameProgressData.hasCursedKey = true;
         SceneManager.LoadScene(treasureSceneName);
     }
 
     // Called automatically when the player loses the battle
     public void OnBattleLose()
     {
-        GameProgressData.playerKey = GameProgressData.KeyType.None;
+        GameProgressData.hasCursedKey = false;
         SceneManager.LoadScene(templesSceneName);
     }
 }
