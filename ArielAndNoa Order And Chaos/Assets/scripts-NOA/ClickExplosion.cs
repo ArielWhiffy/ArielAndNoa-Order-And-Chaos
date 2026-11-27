@@ -18,11 +18,12 @@ public class ClickExplosion : MonoBehaviour
 
     [Header("הגדרות מעקב מצלמה")]
     public float cameraSmoothSpeed = 5f;
-    [SerializeField] private float fixedCameraY = 0f;
+    public float fixedCameraY = -1.5f; // ערך שלילי מנמיך את המצלמה לכיוון הרצפה
 
     private int clickCount = 0;
     private bool galaxyActivated = false;
-    private bool isCameraFollowing = false;
+    private bool canFollowPlayer = false;
+    private bool hasPlayerStartedWalking = false;
     private GameObject backgroundStarsObject;
 
     void Start()
@@ -71,11 +72,21 @@ public class ClickExplosion : MonoBehaviour
                 }
             }
         }
+
+        // בודק אם השחקן התחיל ללכת ימינה או שמאלה אחרי שנחת
+        if (canFollowPlayer && !hasPlayerStartedWalking)
+        {
+            if (Mathf.Abs(Input.GetAxisRaw("Horizontal")) > 0.01f)
+            {
+                hasPlayerStartedWalking = true;
+            }
+        }
     }
 
     void LateUpdate()
     {
-        if (isCameraFollowing && playerCharacter != null && mainCamera != null)
+        // המצלמה נשארת סטטית בהתחלה, ומתיישרת ועוקבת רק מרגע שהשחקן מתחיל ללכת!
+        if (hasPlayerStartedWalking && playerCharacter != null && mainCamera != null)
         {
             Vector3 targetPosition = new Vector3(
                 playerCharacter.transform.position.x,
@@ -162,7 +173,7 @@ public class ClickExplosion : MonoBehaviour
             }
         }
 
-        isCameraFollowing = true;
+        canFollowPlayer = true;
     }
 
     IEnumerator FadeOutMusic(float fadeDuration)

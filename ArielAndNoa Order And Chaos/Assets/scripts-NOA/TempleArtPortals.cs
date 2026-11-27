@@ -2,23 +2,22 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using System.Collections.Generic;
 
-[ExecuteAlways]
 public class TempleArtPortals : MonoBehaviour
 {
     [System.Serializable]
     public class PaintingPortalOption
     {
         public string title = "ציור 1";
-        public string sceneName = "Scene1";     // שם הסצנה שאליה עוברים
-        public Sprite paintingSprite;           // גררי לכאן את הציור כשתסיימי לצייר (אם ריק - יוצג מרובע זמני)
+        public string sceneName = "Scene1";
+        public Sprite paintingSprite;
         public Color placeholderColor = new Color(0.18f, 0.25f, 0.35f, 1f);
     }
 
     [Header("הגדרות שני הציורים / פורטלים")]
     public List<PaintingPortalOption> portals = new List<PaintingPortalOption>()
     {
-        new PaintingPortalOption { title = "ציור 1", sceneName = "NextScene_1", placeholderColor = new Color(0.18f, 0.28f, 0.42f, 1f) },
-        new PaintingPortalOption { title = "ציור 2", sceneName = "NextScene_2", placeholderColor = new Color(0.42f, 0.20f, 0.18f, 1f) }
+        new PaintingPortalOption { title = "ציור 1", sceneName = "DesertScene", placeholderColor = new Color(0.18f, 0.28f, 0.42f, 1f) },
+        new PaintingPortalOption { title = "ציור 2", sceneName = "FrenchScene", placeholderColor = new Color(0.42f, 0.20f, 0.18f, 1f) }
     };
 
     [Header("גודל ומיקום הציורים")]
@@ -33,7 +32,7 @@ public class TempleArtPortals : MonoBehaviour
 
     [Header("אינטראקציה וכניסה לסצנה")]
     public float enterDistance = 1.4f;
-    public bool enterAutomaticallyOnTouch = false; // אם מסומן V - נכנס מיד כשנוגעים; אם כבוי - לוחצים E/Enter/רווח
+    public bool enterAutomaticallyOnTouch = false;
     public KeyCode enterKey = KeyCode.E;
 
     private Transform playerTransform;
@@ -41,12 +40,6 @@ public class TempleArtPortals : MonoBehaviour
     private GameObject promptObj;
     private TextMesh promptTextMesh;
     private bool isTransitioning = false;
-
-    private int lastCount;
-    private float lastWidth;
-    private float lastHeight;
-    private float lastSpacing;
-    private Vector3 lastPos;
 
     private class SpawnedPortal
     {
@@ -59,6 +52,19 @@ public class TempleArtPortals : MonoBehaviour
     void OnEnable()
     {
         RebuildAll();
+    }
+
+    void OnValidate()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.delayCall += () =>
+        {
+            if (this != null && !Application.isPlaying)
+            {
+                RebuildAll();
+            }
+        };
+#endif
     }
 
     void Start()
@@ -74,8 +80,10 @@ public class TempleArtPortals : MonoBehaviour
         }
     }
 
+    [ContextMenu("Rebuild Gallery Now")]
     public void RebuildAll()
     {
+        // מנקה את כל האובייקטים הישנים שנוצרו קודם כדי למנוע כפילויות וערבוב צבעים
         for (int i = transform.childCount - 1; i >= 0; i--)
         {
             GameObject child = transform.GetChild(i).gameObject;
@@ -89,6 +97,7 @@ public class TempleArtPortals : MonoBehaviour
         float safeH = Mathf.Max(0.5f, paintingHeight);
         Sprite frameSprite = CreateGoldFrameSprite();
         Sprite placeholderSprite = CreatePlaceholderSquareSprite();
+        Material unlitSpriteMat = new Material(Shader.Find("Sprites/Default"));
 
         for (int i = 0; i < portals.Count; i++)
         {
@@ -96,88 +105,83 @@ public class TempleArtPortals : MonoBehaviour
             float offsetX = i * spacing;
             Vector3 pos = transform.position + new Vector3(offsetX, heightAboveFloor, 0f);
 
-            // 1. מסגרת הזהב של הציור
-            GameObject frameObj = new GameObject("PortalFrame_" + (i + 1) + "_" + opt.sceneName);
-            frameObj.transform.SetParent(transform, true);
-            frameObj.transform.position = pos;
-            float frameScaleX = (safeW + 0.35f) / 0.64f;
-            float frameScaleY = (safeH + 0.35f) / 0.64f;
-            frameObj.transform.localScale = new Vector3(frameScaleX, frameScaleY, 1f);
+            // 1. הורה ראשי לכל פורטל
+            GameObject portalRoot = new GameObject("Portal_" + (i + 1) + "_" + opt.sceneName);
+            portalRoot.transform.SetParent(transform, true);
+            portalRoot.transform.position = pos;
+            portalRoot.transform.localScale = Vector3.one;
+
+            // 2. מסגרת הזהב החיצונית (מאחור על ציר Z)
+            GameObject frameObj = new GameObject("GoldFrame");
+            frameObj.transform.SetParent(portalRoot.transform, false);
+            frameObj.transform.localPosition = new Vector3(0f, 0f, 0.05f);
+            frameObj.transform.localScale = new Vector3(safeW + 0.32f, safeH + 0.32f, 1f);
 
             SpriteRenderer frameSr = frameObj.AddComponent<SpriteRenderer>();
+            frameSr.material = unlitSpriteMat;
             frameSr.sprite = frameSprite;
             frameSr.color = new Color(0.88f, 0.68f, 0.22f, 1f);
             frameSr.sortingOrder = 2;
 
-            // 2. הציור עצמו (או מרובע ריק אם עדיין לא שמת תמונה)
-            GameObject artObj = new GameObject("PaintingCanvas_" + (i + 1));
-            artObj.transform.SetParent(frameObj.transform, false);
-            artObj.transform.localPosition = Vector3.zero;
+            // 3. הציור עצמו (מוזז קדימה על ציר Z ועם חומר Sprites/Default לצבעים חיים ואטומים)
+            GameObject artObj = new GameObject("PaintingCanvas");
+            artObj.transform.SetParent(portalRoot.transform, false);
+            artObj.transform.localPosition = new Vector3(0f, 0f, -0.05f);
 
             SpriteRenderer artSr = artObj.AddComponent<SpriteRenderer>();
-            artSr.sortingOrder = 3;
+            artSr.material = unlitSpriteMat;
+            artSr.sortingOrder = 5;
 
             if (opt.paintingSprite != null)
             {
                 artSr.sprite = opt.paintingSprite;
                 artSr.color = Color.white;
-                // מתאים אוטומטית את גודל הציור שלך לתוך המסגרת
-                Vector2 spriteSize = opt.paintingSprite.bounds.size;
-                float targetWorldW = safeW;
-                float targetWorldH = safeH;
-                artObj.transform.localScale = new Vector3(
-                    (targetWorldW / Mathf.Max(0.01f, spriteSize.x)) / frameScaleX,
-                    (targetWorldH / Mathf.Max(0.01f, spriteSize.y)) / frameScaleY,
-                    1f
-                );
+
+                Vector2 spriteWorldSize = opt.paintingSprite.bounds.size;
+                if (spriteWorldSize.x > 0.001f && spriteWorldSize.y > 0.001f)
+                {
+                    artObj.transform.localScale = new Vector3(
+                        safeW / spriteWorldSize.x,
+                        safeH / spriteWorldSize.y,
+                        1f
+                    );
+                }
             }
             else
             {
                 artSr.sprite = placeholderSprite;
                 artSr.color = opt.placeholderColor;
-                artObj.transform.localScale = new Vector3(
-                    (safeW / 0.64f) / frameScaleX,
-                    (safeH / 0.64f) / frameScaleY,
-                    1f
-                );
+                artObj.transform.localScale = new Vector3(safeW, safeH, 1f);
             }
 
             spawnedPortals.Add(new SpawnedPortal
             {
                 config = opt,
-                portalTransform = frameObj.transform,
+                portalTransform = portalRoot.transform,
                 frameRenderer = frameSr,
                 artRenderer = artSr
             });
         }
 
-        // 3. שלט ראשי מעל הציורים ("בחר ציור והתקרב אליו...")
-        BuildTopBanner();
-
-        // 4. הודעת כניסה קופצת כשהשחקן עומד מול אחד הציורים
-        BuildEnterPrompt();
-
-        lastCount = portals.Count;
-        lastWidth = paintingWidth;
-        lastHeight = paintingHeight;
-        lastSpacing = spacing;
-        lastPos = transform.position;
+        BuildTopBanner(unlitSpriteMat);
+        BuildEnterPrompt(unlitSpriteMat);
     }
 
-    void BuildTopBanner()
+    void BuildTopBanner(Material unlitMat)
     {
         float centerX = portals.Count > 1 ? ((portals.Count - 1) * spacing) * 0.5f : 0f;
 
         GameObject bannerObj = new GameObject("GalleryInstructionSign");
         bannerObj.transform.SetParent(transform, false);
-        bannerObj.transform.localPosition = new Vector3(centerX, bannerHeightOffset, 0f);
+        bannerObj.transform.localPosition = new Vector3(centerX, bannerHeightOffset, -0.1f);
 
         GameObject bg = new GameObject("BannerBg");
         bg.transform.SetParent(bannerObj.transform, false);
         bg.transform.localPosition = new Vector3(0f, 0f, 0.05f);
-        bg.transform.localScale = new Vector3(6.2f / 0.64f, 0.85f / 0.64f, 1f);
+        bg.transform.localScale = new Vector3(6.2f, 0.85f, 1f);
 
         SpriteRenderer bgSr = bg.AddComponent<SpriteRenderer>();
+        bgSr.material = unlitMat;
         bgSr.sprite = CreateSignBgSprite();
         bgSr.sortingOrder = 10;
 
@@ -197,7 +201,7 @@ public class TempleArtPortals : MonoBehaviour
         if (mr != null) mr.sortingOrder = 11;
     }
 
-    void BuildEnterPrompt()
+    void BuildEnterPrompt(Material unlitMat)
     {
         promptObj = new GameObject("EnterPaintingPrompt");
         promptObj.transform.SetParent(transform, false);
@@ -205,9 +209,10 @@ public class TempleArtPortals : MonoBehaviour
         GameObject bg = new GameObject("PromptBg");
         bg.transform.SetParent(promptObj.transform, false);
         bg.transform.localPosition = new Vector3(0f, 0f, 0.05f);
-        bg.transform.localScale = new Vector3(3.2f / 0.64f, 0.65f / 0.64f, 1f);
+        bg.transform.localScale = new Vector3(3.2f, 0.65f, 1f);
 
         SpriteRenderer bgSr = bg.AddComponent<SpriteRenderer>();
+        bgSr.material = unlitMat;
         bgSr.sprite = CreateSignBgSprite();
         bgSr.sortingOrder = 15;
 
@@ -254,7 +259,7 @@ public class TempleArtPortals : MonoBehaviour
             }
         }
         tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 64f);
     }
 
     Sprite CreatePlaceholderSquareSprite()
@@ -272,7 +277,7 @@ public class TempleArtPortals : MonoBehaviour
             }
         }
         tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 64f);
     }
 
     Sprite CreateSignBgSprite()
@@ -295,19 +300,12 @@ public class TempleArtPortals : MonoBehaviour
             }
         }
         tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 64f);
     }
 
     void Update()
     {
-        if (!Application.isPlaying)
-        {
-            if (portals.Count != lastCount || paintingWidth != lastWidth || paintingHeight != lastHeight || spacing != lastSpacing || transform.position != lastPos)
-            {
-                RebuildAll();
-            }
-            return;
-        }
+        if (!Application.isPlaying) return;
 
         if (playerTransform == null || isTransitioning) return;
 
@@ -319,7 +317,6 @@ public class TempleArtPortals : MonoBehaviour
             float distX = Mathf.Abs(playerTransform.position.x - sp.portalTransform.position.x);
             bool isHighlighted = distX <= enterDistance;
 
-            // מאיר את המסגרת בזהב-ירוק זוהר כשהשחקן עומד מול הציור
             sp.frameRenderer.color = isHighlighted
                 ? new Color(0.45f, 1f, 0.55f, 1f)
                 : new Color(0.88f, 0.68f, 0.22f, 1f);
@@ -343,7 +340,7 @@ public class TempleArtPortals : MonoBehaviour
             {
                 promptObj.SetActive(true);
                 float bob = Mathf.Sin(Time.time * 5f) * 0.07f;
-                promptObj.transform.position = closestPortal.portalTransform.position + new Vector3(0f, (paintingHeight * 0.5f) + 0.65f + bob, 0f);
+                promptObj.transform.position = closestPortal.portalTransform.position + new Vector3(0f, (paintingHeight * 0.5f) + 0.65f + bob, -0.15f);
             }
 
             if (Input.GetKeyDown(enterKey) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.UpArrow))
