@@ -14,7 +14,7 @@ public class TempleArtBarrier : MonoBehaviour
     public float openSpeed = 3.5f;
 
     [Header("הודעת הוראה לשחקן")]
-    public string hintText = "גלול בגלגלת העכבר לסיבוב האריחים";
+    public string hintText = "גלול בגלגלת העכבר או לחץ R לסיבוב האריחים";
     public float hintHeightOffset = 0.7f;
 
     private Transform wallVisual;
@@ -149,7 +149,7 @@ public class TempleArtBarrier : MonoBehaviour
         GameObject bg = new GameObject("HintBackground");
         bg.transform.SetParent(hintBubbleObj.transform, false);
         bg.transform.localPosition = new Vector3(0f, 0f, 0.05f);
-        bg.transform.localScale = new Vector3(4.6f / 0.64f, 0.75f / 0.64f, 1f);
+        bg.transform.localScale = new Vector3(6.2f / 0.64f, 0.85f / 0.64f, 1f);
 
         SpriteRenderer bgSr = bg.AddComponent<SpriteRenderer>();
         bgSr.sprite = CreateHintBoxSprite();
@@ -334,6 +334,10 @@ public class TempleArtBarrier : MonoBehaviour
                     int direction = scroll > 0 ? 1 : -1;
                     RotateNextUnsolvedTile(direction);
                     scrollCooldown = 0.14f;
+                }
+                else if (Input.GetKeyDown(KeyCode.R))
+                {
+                    RotateNextUnsolvedTile(1);
                 }
             }
         }
