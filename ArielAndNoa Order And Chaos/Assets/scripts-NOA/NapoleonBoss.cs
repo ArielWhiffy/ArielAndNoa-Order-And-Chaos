@@ -31,6 +31,7 @@ public class NapoleonBoss : MonoBehaviour
 
     [Header("הגדרות קרב ומדדי חיים")]
     public float interactDistance = 3.5f;
+    public float bodyCollisionRadius = 1.2f; // מרחק החסימה הפיזית של נפוליאון
     public int napoleonMaxHealth = 4;
     public int playerMaxHealth = 6;
     public float moveSpeed = 2.0f;
@@ -45,6 +46,7 @@ public class NapoleonBoss : MonoBehaviour
     private maincaracter playerScript;
     private SpriteRenderer napoleonRenderer;
     private SpriteRenderer playerRenderer;
+    private Collider2D napoleonCollider;
 
     private Transform napoleonHpFill;
     private GameObject napoleonHpObj;
@@ -71,6 +73,13 @@ public class NapoleonBoss : MonoBehaviour
 
         napoleonRenderer = GetComponent<SpriteRenderer>();
         if (napoleonRenderer == null) napoleonRenderer = GetComponentInChildren<SpriteRenderer>();
+
+        napoleonCollider = GetComponent<Collider2D>();
+        if (napoleonCollider != null)
+        {
+            // מוודא שהקוליידר מוצק ולא טריגר כדי לחסום מעבר
+            napoleonCollider.isTrigger = false;
+        }
 
         if (dialogueBox != null) dialogueBox.SetActive(false);
 
@@ -169,6 +178,28 @@ public class NapoleonBoss : MonoBehaviour
         }
     }
 
+    void PreventPlayerWalkThrough()
+    {
+        // חוסם מעבר רק כשנפוליאון עומד וקיים (לפני שהתפורר לאפר)
+        if (state == BossState.Crumbling || state == BossState.KeyOnGround || state == BossState.Transitioning)
+            return;
+
+        float diffX = playerTransform.position.x - transform.position.x;
+        float distX = Mathf.Abs(diffX);
+        float distY = Mathf.Abs(playerTransform.position.y - transform.position.y);
+
+        // אם השחקן בגובה של נפוליאון (לא קפץ גבוה מעליו) וקרוב מדי - עוצר אותו
+        if (distX < bodyCollisionRadius && distY < 1.5f)
+        {
+            float pushDir = diffX >= 0 ? 1f : -1f;
+            playerTransform.position = new Vector3(
+                transform.position.x + pushDir * bodyCollisionRadius,
+                playerTransform.position.y,
+                playerTransform.position.z
+            );
+        }
+    }
+
     void Update()
     {
         if (playerTransform == null) return;
@@ -251,6 +282,18 @@ public class NapoleonBoss : MonoBehaviour
                 state = BossState.Transitioning;
                 StartCoroutine(PickUpKeyAndChangeScene());
             }
+        }
+
+        // מניעת מעבר דרך נפוליאון בסוף העדכון
+        PreventPlayerWalkThrough();
+    }
+
+    void LateUpdate()
+    {
+        // גיבוי נוסף למקרה שהתזוזה של השחקן מתבצעת ב-Update של maincaracter
+        if (playerTransform != null)
+        {
+            PreventPlayerWalkThrough();
         }
     }
 
@@ -461,6 +504,7 @@ public class NapoleonBoss : MonoBehaviour
         {
             ClearAllSwords();
             state = BossState.Crumbling;
+            if (napoleonCollider != null) napoleonCollider.enabled = false;
             StartCoroutine(CrumbleAndDropKeyToFloor());
         }
     }
