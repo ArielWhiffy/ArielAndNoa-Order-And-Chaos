@@ -1,79 +1,44 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using TMPro;
 
 public class IndianGuardianDialogue : MonoBehaviour
 {
-    [Header("New Dialogue UI")]
-    public GameObject indianDialoguePanel;
-    public TMP_Text dialogueText;
+    [Header("Keeper UI Elements")]
+    public GameObject keeperPromptBox;
+    public TMP_Text keeperPromptLabel;
 
+    [Header("Dialogue Text")]
     [TextArea]
-    public string questionMessage = "Do you want to fight me?";
+    public string rewardPrompt = "Take this, it's the key to the treasure room. Press E to pick it up.";
 
-    [Header("Combat & Scenes")]
-    public GameObject enemyCombatObject;
-    public string treasureSceneName = "TreasureScene";
-    public string templesSceneName = "Level1";
+    [Header("Key Object")]
+    public GameObject keyRewardObject;
 
-    private bool hasInteracted = false;
+    private bool encounterTriggered = false;
 
     void Start()
     {
-        if (indianDialoguePanel != null)
-            indianDialoguePanel.SetActive(false);
+        if (keeperPromptBox != null)
+            keeperPromptBox.SetActive(false);
 
-        if (enemyCombatObject != null)
-            enemyCombatObject.SetActive(false);
+        if (keyRewardObject != null)
+            keyRewardObject.SetActive(false);
     }
 
-    private void OnTriggerEnter2D(Collider2D other)
+    private void OnTriggerEnter2D(Collider2D hitCollider)
     {
-        if (!hasInteracted && other.CompareTag("Player"))
+        if (!encounterTriggered && hitCollider.CompareTag("Player"))
         {
-            hasInteracted = true;
-            if (indianDialoguePanel != null)
-            {
-                indianDialoguePanel.SetActive(true);
-                if (dialogueText != null && !string.IsNullOrEmpty(questionMessage))
-                    dialogueText.text = questionMessage;
-            }
+            encounterTriggered = true;
+
+            if (keeperPromptBox != null)
+                keeperPromptBox.SetActive(true);
+
+            if (keeperPromptLabel != null)
+                keeperPromptLabel.text = rewardPrompt;
+
+            if (keyRewardObject != null)
+                keyRewardObject.SetActive(true);
         }
-    }
-
-    // Wire to the NO button
-    public void OnChooseNo()
-    {
-        if (indianDialoguePanel != null)
-            indianDialoguePanel.SetActive(false);
-
-        // Normal key (not cursed) -> Go to Treasure Scene and win
-        GameProgressData.hasCursedKey = false;
-        SceneManager.LoadScene(treasureSceneName);
-    }
-
-    // Wire to the YES button
-    public void OnChooseYes()
-    {
-        if (indianDialoguePanel != null)
-            indianDialoguePanel.SetActive(false);
-
-        if (enemyCombatObject != null)
-            enemyCombatObject.SetActive(true);
-    }
-
-    // Called automatically when the player wins the battle
-    public void OnBattleWin()
-    {
-        // Cursed key -> Go to Treasure Scene
-        GameProgressData.hasCursedKey = true;
-        SceneManager.LoadScene(treasureSceneName);
-    }
-
-    // Called automatically when the player loses the battle
-    public void OnBattleLose()
-    {
-        GameProgressData.hasCursedKey = false;
-        SceneManager.LoadScene(templesSceneName);
     }
 }
