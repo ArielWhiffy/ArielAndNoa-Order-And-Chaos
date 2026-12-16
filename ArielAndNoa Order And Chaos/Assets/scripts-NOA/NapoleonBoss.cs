@@ -630,10 +630,15 @@ public class NapoleonBoss : MonoBehaviour
         state = BossState.KeyOnGround;
     }
 
+    
     IEnumerator PickUpKeyAndChangeScene()
     {
         if (playerScript != null) playerScript.hasKey = true;
         GameProgressData.hasCursedKey = true;
+
+        PlayerPrefs.SetInt("PlayerHasKey", 1);
+        PlayerPrefs.SetInt("IsKeyCursed", 1);
+        PlayerPrefs.Save();
 
         if (spawnedCursedKey != null) Destroy(spawnedCursedKey.gameObject);
 

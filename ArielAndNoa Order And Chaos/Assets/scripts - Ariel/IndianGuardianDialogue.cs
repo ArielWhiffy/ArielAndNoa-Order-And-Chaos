@@ -39,6 +39,12 @@ public class IndianGuardianDialogue : MonoBehaviour
 
             if (keyRewardObject != null)
                 keyRewardObject.SetActive(true);
+
+            // מסמן שהמפתח של האינדיאני אינו מקולל!
+            GameProgressData.hasCursedKey = false;
+            PlayerPrefs.SetInt("PlayerHasKey", 1);
+            PlayerPrefs.SetInt("IsKeyCursed", 0);
+            PlayerPrefs.Save();
         }
     }
 }

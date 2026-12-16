@@ -5,8 +5,10 @@ using System.Collections;
 [ExecuteAlways]
 public class CursedTreasureChest : MonoBehaviour
 {
-    [Header("1. Your Key Sprite")]
+    [Header("1. Key Settings & Sprite")]
+    public bool isKeyCursed = true; // יתעדכן אוטומטית לפי נפוליאון או האינדיאני
     public Sprite cursedKeySprite;
+    public Sprite normalKeySprite;  // אופציונלי: תמונה למפתח הרגיל של האינדיאני
     public float keySize = 0.8f;
 
     [Header("2. Interaction Keys & Distance")]
@@ -14,15 +16,18 @@ public class CursedTreasureChest : MonoBehaviour
     public KeyCode pullKeyButton = KeyCode.K;
     public KeyCode tryOpenButton = KeyCode.E;
 
-    [Header("3. Return to Temples Choice")]
-    public string templesSceneName = "level 1";
+    [Header("3. Scenes Settings")]
+    public string templesSceneName = "level 1"; // חזרה לבחירת מקדשים (כשמקולל)
+    public string startSceneName = "MainMenu";  // חזרה להתחלת המשחק (בניצחון)
 
-    [Header("4. Gentle World Shake")]
+    [Header("4. Gentle World Shake & Win Delay")]
     public float shakeDuration = 1.4f;
     public float shakeIntensity = 0.08f;
+    public float winMessageDuration = 2.5f;
 
-    [Header("5. Chest Visual (Optional)")]
+    [Header("5. Chest Visuals (Optional)")]
     public Sprite closedChestSprite;
+    public Sprite openChestSprite;
 
     private Transform playerTransform;
     private SpriteRenderer chestSr;
@@ -52,8 +57,21 @@ public class CursedTreasureChest : MonoBehaviour
         SetupChestVisuals();
         if (!Application.isPlaying) return;
 
+        // בודק אוטומטית אם המפתח שהובא מהסצנה הקודמת מקולל (נפוליאון) או אמיתי (אינדיאני)
+        isKeyCursed = GameProgressData.hasCursedKey;
+
         GameObject player = GameObject.FindGameObjectWithTag("Player");
-        if (player != null) playerTransform = player.transform;
+        if (player != null)
+        {
+            playerTransform = player.transform;
+
+            // מוודא שלשחקן יש מפתח גם אחרי מעבר הסצנה
+            if (PlayerPrefs.GetInt("PlayerHasKey", 0) == 1)
+            {
+                maincaracter mc = playerTransform.GetComponent<maincaracter>();
+                if (mc != null) mc.hasKey = true;
+            }
+        }
     }
 
     void SetupChestVisuals()
@@ -100,9 +118,10 @@ public class CursedTreasureChest : MonoBehaviour
     {
         if (!Application.isPlaying || isSequenceRunning || playerTransform == null) return;
 
-        // בודק שהשחקן מחזיק במפתח המקולל של הנתיב שלך (כדי לא להפריע לקוד של השותף)
         maincaracter mc = playerTransform.GetComponent<maincaracter>();
-        if (mc != null && !mc.hasKey)
+        bool hasKey = (mc != null && mc.hasKey) || (PlayerPrefs.GetInt("PlayerHasKey", 0) == 1);
+
+        if (!hasKey)
         {
             if (statusText != null) statusText.gameObject.SetActive(false);
             return;
@@ -119,7 +138,14 @@ public class CursedTreasureChest : MonoBehaviour
             }
             else if (keyIsOut && Input.GetKeyDown(tryOpenButton))
             {
-                StartCoroutine(CursedKeyShakeAndReturnRoutine());
+                if (isKeyCursed)
+                {
+                    StartCoroutine(CursedKeyShakeAndReturnRoutine());
+                }
+                else
+                {
+                    StartCoroutine(VictoryAndRestartRoutine());
+                }
             }
         }
     }
@@ -128,13 +154,18 @@ public class CursedTreasureChest : MonoBehaviour
     {
         keyIsOut = true;
 
-        visualKeyObj = new GameObject("OurCursedKey");
+        visualKeyObj = new GameObject("OurKey");
         visualKeyObj.transform.SetParent(playerTransform, false);
         visualKeyObj.transform.localPosition = new Vector3(0.75f, 0.35f, -0.1f);
         visualKeyObj.transform.localScale = new Vector3(keySize, keySize, 1f);
 
         SpriteRenderer keySr = visualKeyObj.AddComponent<SpriteRenderer>();
-        keySr.sprite = cursedKeySprite;
+        // אם המפתח לא מקולל והוגדרה תמונה למפתח רגיל - יציג אותה, אחרת יציג את הברירת מחדל
+        if (!isKeyCursed && normalKeySprite != null)
+            keySr.sprite = normalKeySprite;
+        else
+            keySr.sprite = cursedKeySprite;
+
         keySr.sortingOrder = 11;
 
         if (statusText != null)
@@ -144,25 +175,12 @@ public class CursedTreasureChest : MonoBehaviour
         }
     }
 
+    // שגרה 1: המפתח של נפוליאון מקולל
     IEnumerator CursedKeyShakeAndReturnRoutine()
     {
         isSequenceRunning = true;
+        yield return StartCoroutine(MoveKeyToLock());
 
-        if (visualKeyObj != null)
-        {
-            visualKeyObj.transform.SetParent(null);
-            Vector3 startKeyPos = visualKeyObj.transform.position;
-            Vector3 lockPos = transform.position + new Vector3(0f, 0.05f, -0.1f);
-            float moveT = 0f;
-            while (moveT < 0.35f)
-            {
-                moveT += Time.deltaTime;
-                visualKeyObj.transform.position = Vector3.Lerp(startKeyPos, lockPos, moveT / 0.35f);
-                yield return null;
-            }
-        }
-
-        // התיבה נשארת נעולה!
         if (statusText != null)
         {
             statusText.gameObject.SetActive(true);
@@ -197,10 +215,60 @@ public class CursedTreasureChest : MonoBehaviour
         if (mainCam != null) mainCam.transform.position = originalCamPos;
         transform.position = originalChestPos;
 
+        // מאפס את המפתח לקראת הניסיון במקדש של האינדיאני
+        GameProgressData.hasCursedKey = false;
+        PlayerPrefs.SetInt("PlayerHasKey", 0);
         PlayerPrefs.SetInt("ReturnToTemplesChoice", 1);
         PlayerPrefs.Save();
 
         SceneManager.LoadScene(templesSceneName);
+    }
+
+    // שגרה 2: המפתח של האינדיאני תקין - ניצחון וחזרה להתחלה
+    IEnumerator VictoryAndRestartRoutine()
+    {
+        isSequenceRunning = true;
+        yield return StartCoroutine(MoveKeyToLock());
+
+        if (visualKeyObj != null) Destroy(visualKeyObj);
+        if (openChestSprite != null && chestSr != null)
+        {
+            chestSr.sprite = openChestSprite;
+        }
+
+        if (statusText != null)
+        {
+            statusText.gameObject.SetActive(true);
+            statusText.text = "VICTORY! You opened the treasure chest!";
+            statusText.color = new Color(0.3f, 1f, 0.4f, 1f);
+        }
+
+        yield return new WaitForSeconds(winMessageDuration);
+
+        // איפוס מלא לקראת משחק חדש
+        GameProgressData.hasCursedKey = false;
+        PlayerPrefs.SetInt("PlayerHasKey", 0);
+        PlayerPrefs.SetInt("ReturnToTemplesChoice", 0);
+        PlayerPrefs.Save();
+
+        SceneManager.LoadScene(startSceneName);
+    }
+
+    IEnumerator MoveKeyToLock()
+    {
+        if (visualKeyObj != null)
+        {
+            visualKeyObj.transform.SetParent(null);
+            Vector3 startKeyPos = visualKeyObj.transform.position;
+            Vector3 lockPos = transform.position + new Vector3(0f, 0.05f, -0.1f);
+            float moveT = 0f;
+            while (moveT < 0.35f)
+            {
+                moveT += Time.deltaTime;
+                visualKeyObj.transform.position = Vector3.Lerp(startKeyPos, lockPos, moveT / 0.35f);
+                yield return null;
+            }
+        }
     }
 
     Sprite CreateFallbackChestSprite()

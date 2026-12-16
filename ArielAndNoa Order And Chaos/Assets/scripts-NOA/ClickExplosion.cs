@@ -10,6 +10,11 @@ public class ClickExplosion : MonoBehaviour
     public GameObject sunObject;
     public int totalClicksToGalaxy = 5;
 
+    [Header("הגדרות טקסט הנחיה (ללא Canvas)")]
+    public string promptMessage = "Click the screen!";
+    public int promptFontSize = 36;
+    public float promptYOffset = 150f; // מרחק ממרכז המסך (חיובי = למטה, שלילי = למעלה)
+
     [Header("הגדרות גלקסיה ומוזיקה")]
     public Color galaxyBackgroundColor = new Color(0.01f, 0.01f, 0.05f);
     public AudioSource backgroundMusic;
@@ -25,11 +30,22 @@ public class ClickExplosion : MonoBehaviour
     private bool canFollowPlayer = false;
     private bool hasPlayerStartedWalking = false;
     private GameObject backgroundStarsObject;
+    private GUIStyle promptStyle;
+
+    // מתחלף רק בין צהוב ללבן בכל לחיצה
+    private Color[] textColors = new Color[]
+    {
+        Color.yellow,
+        Color.white
+    };
+    private Color currentPromptColor;
 
     void Start()
     {
         if (mainCamera == null)
             mainCamera = Camera.main;
+
+        currentPromptColor = textColors[0]; // מתחיל בצהוב
 
         if (explosionParticles != null)
         {
@@ -65,6 +81,10 @@ public class ClickExplosion : MonoBehaviour
                 }
 
                 clickCount++;
+
+                // מחליף בין צהוב ללבן בכל לחיצה
+                currentPromptColor = textColors[clickCount % textColors.Length];
+
                 if (clickCount >= totalClicksToGalaxy)
                 {
                     galaxyActivated = true;
@@ -80,6 +100,30 @@ public class ClickExplosion : MonoBehaviour
             {
                 hasPlayerStartedWalking = true;
             }
+        }
+    }
+
+    void OnGUI()
+    {
+        // מציג את הטקסט כל עוד המעבר לגלקסיה לא הופעל
+        if (!galaxyActivated)
+        {
+            if (promptStyle == null)
+            {
+                promptStyle = new GUIStyle(GUI.skin.label);
+                promptStyle.alignment = TextAnchor.MiddleCenter;
+                promptStyle.fontStyle = FontStyle.Bold;
+            }
+
+            promptStyle.fontSize = promptFontSize;
+            promptStyle.normal.textColor = currentPromptColor;
+
+            float width = 600f;
+            float height = 100f;
+            float x = (Screen.width - width) / 2f;
+            float y = (Screen.height - height) / 2f + promptYOffset;
+
+            GUI.Label(new Rect(x, y, width, height), promptMessage, promptStyle);
         }
     }
 
